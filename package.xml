@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>rcar_pose_estimation</name>
+  <version>0.1.0</version>
+  <description>Pose estimation ROS2 application for Renesas R-Car V4H. Provides two detector -> landmark cascades: YOLOX -> MediaPipe and MediaPipe palm detector -> MediaPipe landmark.</description>
+  <maintainer email="cong.nguyen.zn@renesas.com">Cong Nguyen</maintainer>
+  <license>Apache License 2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>diagnostic_msgs</depend>
+  <depend>libopencv-dev</depend>
+  <depend>rcar_model</depend>
+  <depend>rcar_yolox</depend>
+  <depend>rcar_mediapipe_hand</depend>
+  <depend>rcar_model_utils_ros2</depend>
+
+  <exec_depend>v4l2_camera</exec_depend>
+  <exec_depend>image_publisher</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>foxglove_bridge</exec_depend>
+  <exec_depend>foxglove_keypoint_publisher</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

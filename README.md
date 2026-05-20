@@ -1,93 +1,134 @@
-# RCar Pose Estimation
+# `rcar_pose_estimation`
 
+ROS2 application package for the Renesas R-Car V4H. Provides two
+detector -> hand-landmark cascades, each driven through
+`rcar_model::start_graph` as a single in-process graph that republishes
+bounding boxes, 21-point hand landmarks, and per-stage timing.
 
+| Executable                                    | Cascade                                            | Default `cascade_model_type`               |
+|-----------------------------------------------|----------------------------------------------------|--------------------------------------------|
+| `yolox_mediapipe_pose_estimation`             | YOLOX detector -> MediaPipe hand landmark          | `yolox_mediapipe_cascade`                  |
+| `mediapipe_detector_landmark_pose_estimation` | MediaPipe palm detector -> MediaPipe hand landmark | `mediapipe_hand_detector_landmark_cascade` |
 
-## Getting started
+Both nodes take a single camera image, run the detector on one DSP lane,
+crop the detected hand from the *same* frame, and feed the landmark stage
+on a second DSP lane - all inside one `exec_config.json`. The
+MediaPipe-detector cascade additionally builds a rotated, 2.5x-scaled hand
+ROI (wrist -> middle-MCP aligned) before the landmark stage, matching
+MediaPipe's reference pre-processing.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Build
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```bash
+cross-colcon-build --packages-up-to rcar_pose_estimation
 ```
-cd existing_repo
-git remote add origin https://partnergitlab.renesas.solutions/sst1/industrial/ws078/rcar_ros_packages/model_zoo/applications/rcar_pose_estimation.git
-git branch -M main
-git push -uf origin main
+
+## Topics
+
+Each node subscribes to one image topic and publishes per-stage outputs.
+Publisher/subscriber names are relative; the shipped launch files remap
+them into a `/pose_estimation/<topic>` namespace.
+
+### `yolox_mediapipe_pose_estimation`
+
+| Topic                          | Direction | Type                                  |
+|--------------------------------|-----------|---------------------------------------|
+| `image_raw`                    | sub       | `sensor_msgs/msg/Image`               |
+| `bounding_box`                 | pub       | `geometry_msgs/msg/PoseArray`         |
+| `hand_landmarks`               | pub       | `geometry_msgs/msg/PoseArray`         |
+| `inference_timing_yolox`       | pub       | `diagnostic_msgs/msg/DiagnosticStatus`|
+| `inference_timing_mediapipe`   | pub       | `diagnostic_msgs/msg/DiagnosticStatus`|
+
+### `mediapipe_detector_landmark_pose_estimation`
+
+| Topic                          | Direction | Type                                  |
+|--------------------------------|-----------|---------------------------------------|
+| `image_raw`                    | sub       | `sensor_msgs/msg/Image`               |
+| `bounding_box`                 | pub       | `geometry_msgs/msg/PoseArray`         |
+| `palm_keypoints`               | pub       | `geometry_msgs/msg/PoseArray`         |
+| `palm_roi`                     | pub       | `geometry_msgs/msg/PoseArray`         |
+| `hand_landmarks`               | pub       | `geometry_msgs/msg/PoseArray`         |
+| `inference_timing_detector`    | pub       | `diagnostic_msgs/msg/DiagnosticStatus`|
+| `inference_timing_mediapipe`   | pub       | `diagnostic_msgs/msg/DiagnosticStatus`|
+
+`bounding_box` is the detections encoded via
+`rcar_model_utils::UtilsROS::encode_bounding_box_to_poses`;
+`hand_landmarks` carries the 21 hand keypoints; `palm_keypoints` the 7
+palm keypoints per detection; `palm_roi` the 4 rotated-ROI corners
+(TL, BL, TR, BR) per detection.
+
+## Parameters
+
+### `yolox_mediapipe_pose_estimation`
+
+- `cascade_model_type`     (string, default `yolox_mediapipe_cascade`) - key into `models_config.yaml`
+- `confidence_threshold`   (double, default `0.4`) - YOLOX detection confidence
+- `iou_threshold`          (double, default `0.45`) - YOLOX NMS IoU
+- `presence_threshold`     (double, default `0.5`) - MediaPipe landmark confidence gate (applied inside the TVM DSP stage)
+- `processing_queue_size`  (int, default `1`) - drop-oldest depth on the YOLOX `TaggedFrameSource` and the image subscription QoS history
+- `mediapipe_queue_depth`  (int, default `8`) - drop-oldest depth on the bbox-crop queue feeding the landmark lane
+- `smoothing_enabled`      (bool, default `true`) - EMA-smooth landmarks across frames
+- `smoothing_factor`       (double, default `0.7`) - EMA weight (0-1, higher = more smoothing)
+
+### `mediapipe_detector_landmark_pose_estimation`
+
+- `cascade_model_type`     (string, default `mediapipe_hand_detector_landmark_cascade`) - key into `models_config.yaml`
+- `confidence_threshold`   (double, default `0.5`) - palm-detector pre-NMS sigmoid score threshold
+- `iou_threshold`          (double, default `0.3`) - palm-detector NMS IoU
+- `presence_threshold`     (double, default `0.5`) - MediaPipe landmark confidence gate
+- `processing_queue_size`  (int, default `1`) - drop-oldest depth on the detector `TaggedFrameSource` and the image subscription QoS history
+- `landmark_queue_depth`   (int, default `8`) - drop-oldest depth on the ROI-crop queue feeding the landmark lane
+- `smoothing_enabled`      (bool, default `true`) - EMA-smooth landmarks across frames
+- `smoothing_factor`       (double, default `0.7`) - EMA weight (0-1, higher = more smoothing)
+
+## Launch
+
+```bash
+# YOLOX -> MediaPipe cascade
+ros2 launch rcar_pose_estimation static_yolox_mediapipe.launch.py   # static image
+ros2 launch rcar_pose_estimation camera_yolox_mediapipe.launch.py   # live camera
+
+# MediaPipe palm-detector -> MediaPipe landmark cascade
+ros2 launch rcar_pose_estimation static_mediapipe_cascade.launch.py  # static image
+ros2 launch rcar_pose_estimation camera_mediapipe_cascade.launch.py  # live camera
 ```
 
-## Integrate with your tools
+Each launch brings up the image source (`image_publisher` on the bundled
+`config/test/hand.jpg` for static, `v4l2_camera` for camera - the camera
+launches take a `video_device` arg, default `/dev/video0`), the cascade
+node, Foxglove visualizers (bbox + 21-point hand skeleton), per-stage
+timing overlays, and a `foxglove_bridge` on port 8765.
 
-* [Set up project integrations](https://partnergitlab.renesas.solutions/sst1/industrial/ws078/rcar_ros_packages/model_zoo/applications/rcar_pose_estimation/-/settings/integrations)
+## Models
 
-## Collaborate with your team
+Cascade configs live in `config/models/models_config.yaml`, keyed by
+`cascade_model_type`. Each entry points at an `exec_config.json` whose
+`models` section names the stages the node's `make_model` factory
+dispatches on (`yolox` / `mediapipe_det` / `mediapipe_dsp`). Stage names
+are read from the JSON at startup - do not declare them in the YAML.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Implementation notes
 
-## Test and Deploy
+- **One graph per node process.** Each node serializes inference through a
+  single `rcar_model::GraphHandle`; both cascade stages are co-located in
+  one `exec_config.json` rather than split across multiple handles, which
+  sidesteps the process-global `GraphContext` race two handles in one
+  process would hit.
+- **Cascade parallelism comes from cross-DSP-core artifacts.** The
+  exec_config schedules the detector and landmark stages as parallel OSAL
+  workers, but real hardware concurrency requires each model's `.so` to
+  target a **different** physical DSP core (affinity is baked in at TVM
+  compile time). The shipped configs pair the detector on DSP1
+  (`model_dsp1.so`) with the landmark model on DSP0 (`model_dsp0.so`);
+  edit the cascade's `models.<name>.file` paths to swap variants. Two
+  `.so`s targeting the same DSP core surface as a `__tvm_dev_mblob`
+  collision crash.
+- **Tag-in-source pairing.** Both lanes use `TaggedFrameSource`, so the
+  bbox/header (and, for the MediaPipe cascade, the inverse affine of the
+  rotated crop) carried alongside each input is recovered on the same
+  drop-oldest path the inference output follows - no side-channel FIFO.
+- **Landmark smoothing.** Landmarks are lifted into source-image space and
+  EMA-blended with the previous frame (`smoothing_factor`); the anchor
+  resets when the hand is lost or landmark presence drops below threshold.
+```
 
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.

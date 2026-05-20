@@ -1,0 +1,51 @@
+{
+	"app-opts": {
+		"frame_per_loop": 1,
+		"number_of_loops": 1,
+		"warmup": true
+	},
+	"compile-opts": {
+		"threads": 1,
+		"stream_input": true,
+		"print_inference": true,
+		"display_output": false
+	},
+	"inputs": {
+		"in0": {
+			"quantize": { "scale": 0.003921569, "zero": -128 }
+		},
+		"in1": {
+			"quantize": { "scale": 0.003921568859368563, "zero": -128 }
+		}
+	},
+	"outputs": {
+		"out0": [
+			{ "dequantize": { "scale": 1.0254031419754028, "zero": -48 } },
+			{ "dequantize": { "scale": 1.7777786254882812, "zero": 126 } }
+		],
+		"out1": [
+			{ "dequantize": { "scale": 0.666671872138977,        "zero": -118 } },
+			{ "dequantize": { "scale": 0.00011117692338302732,   "zero": -128 } },
+			{ "dequantize": { "scale": 0.002750149928033352,     "zero": -128 } },
+			{ "dequantize": { "scale": 0.00036618547164835036,   "zero": -27  } }
+		]
+	},
+	"models": {
+		"mediapipe_det": { "file": "models/mediapipe_hand_detector/model_dsp1.so",  "runtime": "tvm" },
+		"mediapipe_dsp": { "file": "models/mediapipe_hand_landmark/model_dsp0.so",  "runtime": "tvm" }
+	},
+	"connections": [
+		"in0[0] -> mediapipe_det[0]",
+		"mediapipe_det[0] -> out0[0]",
+		"mediapipe_det[1] -> out0[1]",
+		"in1[0] -> mediapipe_dsp[0]",
+		"mediapipe_dsp[0] -> out1[0]",
+		"mediapipe_dsp[1] -> out1[1]",
+		"mediapipe_dsp[2] -> out1[2]",
+		"mediapipe_dsp[3] -> out1[3]"
+	],
+	"workers": [
+		"mediapipe_det",
+		"mediapipe_dsp"
+	]
+}
