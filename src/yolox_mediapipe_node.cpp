@@ -40,7 +40,7 @@ YoloxMediapipeCascade::YoloxMediapipeCascade() : rclcpp::Node("yolox_mediapipe_p
   smoothing_factor_ =
     declare_parameter<double>("smoothing_factor", 0.7);  // (0-1), higher = more smoothing
 
-  cfg_ = rcar_model_utils::UtilsROS::load_model_info("rcar_pose_estimation", cascade_model_type_);
+  cfg_ = renesas_model_utils::load_v4h_model_config("rcar_pose_estimation", cascade_model_type_);
   if (cfg_.exec_config.empty()) {
     RCLCPP_FATAL(
       get_logger(), "cascade_model_type='%s' has no exec_config in models_config.yaml",
@@ -151,7 +151,7 @@ void YoloxMediapipeCascade::start_graph()
 
 void YoloxMediapipeCascade::on_image(sensor_msgs::msg::Image::ConstSharedPtr msg)
 {
-  cv::Mat frame = rcar_model_utils::UtilsROS::ros_image_to_bgr(msg);
+  cv::Mat frame = renesas_model_utils::UtilsROS::ros_image_to_bgr(msg);
   if (frame.empty()) {
     RCLCPP_WARN_THROTTLE(
       get_logger(), *get_clock(), 1000, "Unsupported encoding: %s", msg->encoding.c_str());
@@ -180,7 +180,7 @@ geometry_msgs::msg::PoseArray YoloxMediapipeCascade::to_bbox_pose_array(
   out.header = header;
   out.poses.reserve(dets.size() * 8);
   for (const auto & d : dets) {
-    rcar_model_utils::UtilsROS::encode_bounding_box_to_poses(
+    renesas_model_utils::UtilsROS::encode_bounding_box_to_poses(
       out, d.bbox, d.class_name, d.class_id, d.confidence);
   }
   return out;
@@ -198,7 +198,7 @@ void YoloxMediapipeCascade::on_yolox_result(std::unique_ptr<rcar_model::ModelRes
   YoloxTag tag;
   const bool have_tag = yolox_frame_source_->consume_in_flight_tag(&tag);
 
-  auto stat = rcar_model_utils::UtilsROS::encode_inference_timing_diagnostic(
+  auto stat = renesas_model_utils::UtilsROS::encode_inference_timing_diagnostic(
     "rcar_yolox", yolox->preprocess_ms, yolox->inference_ms, yolox->postprocess_ms);
   if (stat) timing_pub_yolox_->publish(*stat);
 
@@ -251,7 +251,7 @@ void YoloxMediapipeCascade::on_mediapipe_result(std::unique_ptr<rcar_model::Mode
   MediapipeTag mp_tag;
   const bool have_tag = mediapipe_frame_source_->consume_in_flight_tag(&mp_tag);
 
-  auto stat = rcar_model_utils::UtilsROS::encode_inference_timing_diagnostic(
+  auto stat = renesas_model_utils::UtilsROS::encode_inference_timing_diagnostic(
     "rcar_mediapipe", kp->preprocess_ms, kp->inference_ms, kp->postprocess_ms);
   if (stat) timing_pub_mediapipe_->publish(*stat);
 

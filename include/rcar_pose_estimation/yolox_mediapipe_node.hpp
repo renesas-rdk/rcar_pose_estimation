@@ -31,7 +31,7 @@
 #include "rcar_model/graph_runner.hpp"
 #include "rcar_model/model_input.hpp"
 #include "rcar_model/model_result.hpp"
-#include "rcar_model_utils_ros2/model_utils.hpp"
+#include "renesas_model_utils_ros2/model_utils.hpp"
 #include "rcar_yolox/yolox_model.hpp"
 
 namespace rcar_pose_estimation
@@ -101,7 +101,7 @@ private:
   double smoothing_factor_{0.7};
   std::vector<rcar_model::KeyPoint> prev_landmarks_;
 
-  rcar_model_utils::ModelConfig cfg_;
+  renesas_model_utils::V4HModelConfig cfg_;
 
   // ROS I/O
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;

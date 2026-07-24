@@ -52,7 +52,7 @@ them into a `/pose_estimation/<topic>` namespace.
 | `inference_timing_mediapipe`   | pub       | `diagnostic_msgs/msg/DiagnosticStatus`|
 
 `bounding_box` is the detections encoded via
-`rcar_model_utils::UtilsROS::encode_bounding_box_to_poses`;
+`renesas_model_utils::UtilsROS::encode_bounding_box_to_poses`;
 `hand_landmarks` carries the 21 hand keypoints; `palm_keypoints` the 7
 palm keypoints per detection; `palm_roi` the 4 rotated-ROI corners
 (TL, BL, TR, BR) per detection.

@@ -18,7 +18,7 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(rcar_model REQUIRED)
 find_package(rcar_yolox REQUIRED)
 find_package(rcar_mediapipe_hand REQUIRED)
-find_package(rcar_model_utils_ros2 REQUIRED)
+find_package(renesas_model_utils_ros2 REQUIRED)
 
 set(SHARED_INCLUDES
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -29,7 +29,7 @@ target_include_directories(yolox_mediapipe_pose_estimation PUBLIC ${SHARED_INCLU
 ament_target_dependencies(yolox_mediapipe_pose_estimation
   rclcpp sensor_msgs std_msgs geometry_msgs diagnostic_msgs
   OpenCV
-  rcar_model rcar_yolox rcar_mediapipe_hand rcar_model_utils_ros2)
+  rcar_model rcar_yolox rcar_mediapipe_hand renesas_model_utils_ros2)
 
 add_executable(mediapipe_detector_landmark_pose_estimation
   src/mediapipe_detector_landmark_node.cpp)
@@ -37,7 +37,7 @@ target_include_directories(mediapipe_detector_landmark_pose_estimation PUBLIC ${
 ament_target_dependencies(mediapipe_detector_landmark_pose_estimation
   rclcpp sensor_msgs std_msgs geometry_msgs diagnostic_msgs
   OpenCV
-  rcar_model rcar_mediapipe_hand rcar_model_utils_ros2)
+  rcar_model rcar_mediapipe_hand renesas_model_utils_ros2)
 
 install(TARGETS yolox_mediapipe_pose_estimation
                 mediapipe_detector_landmark_pose_estimation

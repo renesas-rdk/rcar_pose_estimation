@@ -17,7 +17,7 @@
   <depend>rcar_model</depend>
   <depend>rcar_yolox</depend>
   <depend>rcar_mediapipe_hand</depend>
-  <depend>rcar_model_utils_ros2</depend>
+  <depend>renesas_model_utils_ros2</depend>
 
   <exec_depend>v4l2_camera</exec_depend>
   <exec_depend>image_publisher</exec_depend>
