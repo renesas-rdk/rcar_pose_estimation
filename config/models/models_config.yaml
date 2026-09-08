@@ -1,6 +1,6 @@
 yolox_mediapipe_cascade:
-  # Single multi-lane exec_config: lane 0 = YOLOX (DSP1 -> out0), lane 1 =
-  # MediaPipe hand-landmark end-to-end TVM model (DSP0 -> out1).
+  # Single multi-lane exec_config: lane 0 = YOLOX (-> out0), lane 1 =
+  # MediaPipe hand-landmark end-to-end TVM model (-> out1).
   # Co-locating both stages in one graph avoids the rcar_model
   # process-global GraphContext race that two GraphHandles in one
   # process would hit.
@@ -10,10 +10,10 @@ yolox_mediapipe_cascade:
   iou_threshold: 0.45
 
 mediapipe_hand_detector_landmark_cascade:
-  # MediaPipe-native cascade: lane 0 = palm detector on DSP1, lane 1 =
-  # MediaPipe hand-landmark end-to-end TVM model on DSP0. Same
-  # single-process invariant as the yolox cascade - one TVM model per
-  # physical DSP core. confidence_threshold here is the detector's
+  # MediaPipe-native cascade: lane 0 = palm detector, lane 1 =
+  # MediaPipe hand-landmark end-to-end TVM model. Same
+  # single-process invariant as the yolox cascade.
+  # confidence_threshold here is the detector's
   # pre-NMS sigmoid score threshold; iou_threshold is the NMS IoU.
   exec_config: "models/mediapipe_hand_detector_landmark_cascade/exec_config.json"
   class_names: [ "hand" ]
@@ -22,4 +22,4 @@ mediapipe_hand_detector_landmark_cascade:
 
 # Stage names live in exec_config.json's `models` section. The node
 # dispatches its make_model factory on those names directly (matches
-# exact names like "yolox" / "mediapipe_det" / "mediapipe_dsp").
+# exact names like "yolox" / "mediapipe_det" / "mediapipe_landmark").

@@ -58,20 +58,18 @@ struct MediapipeTag
 //
 // The cascade runs as **two parallel lanes inside ONE exec_config**
 // (mirrors the existing yolov5 4-lane pattern). One GraphHandle owns:
-//   lane 0 - in0 -> yolox         (YOLOX 640×640, TVM DSP) -> out0[0..2]
-//   lane 1 - in1 -> mediapipe_dsp (MediaPipe 224×224, single TVM DSP)
-//                                 -> out1[0..3]  (landmarks, confidence,
-//                                                handedness, world_landmarks)
+//   lane 0 - in0 -> yolox              (YOLOX 640×640, TVM) -> out0[0..2]
+//   lane 1 - in1 -> mediapipe_landmark (MediaPipe 224×224, single TVM model)
+//                                      -> out1[0..3]  (landmarks, confidence,
+//                                                      handedness, world_landmarks)
 // The landmark stage is one unified TVM model that owns both the 224×224
 // backbone and the dense+sigmoid decoder - there is no separate ONNX IDF
 // stage (see rcar_mediapipe_hand for the postprocess details).
 //
 // Splitting into two GraphHandles fails: rcar_model's GraphContext is
 // process-global (thread_local doesn't help because vendored execute()
-// spawns OSAL threads that don't inherit it), and two-process designs
-// deadlock because the V4H DSP is single-process exclusive at model
-// load. Co-locating both stages in one exec_config is the supported
-// pattern.
+// spawns OSAL threads that don't inherit it). Co-locating both stages
+// in one exec_config is the supported pattern.
 class YoloxMediapipeCascade : public rclcpp::Node
 {
 public:

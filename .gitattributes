@@ -1,1 +1,10 @@
+# Model binaries are large. Keep them in Git LFS so clones stay small.
+# CCH (CNN-IP + CPU) models are releasable and ship through LFS.
 *.so filter=lfs diff=lfs merge=lfs -text
+
+# CDH (CNN-IP + DSP) build artifacts are not releasable.
+# export-ignore keeps them out of "git archive" release tarballs. The
+# matching .gitignore entries stop them from being committed at all.
+*.cdh.bak export-ignore
+*.cdh.so export-ignore
+model_dsp*.so export-ignore

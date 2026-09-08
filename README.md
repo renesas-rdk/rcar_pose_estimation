@@ -10,9 +10,9 @@ bounding boxes, 21-point hand landmarks, and per-stage timing.
 | `yolox_mediapipe_pose_estimation`             | YOLOX detector -> MediaPipe hand landmark          | `yolox_mediapipe_cascade`                  |
 | `mediapipe_detector_landmark_pose_estimation` | MediaPipe palm detector -> MediaPipe hand landmark | `mediapipe_hand_detector_landmark_cascade` |
 
-Both nodes take a single camera image, run the detector on one DSP lane,
+Both nodes take a single camera image, run the detector on one lane,
 crop the detected hand from the *same* frame, and feed the landmark stage
-on a second DSP lane - all inside one `exec_config.json`. The
+on a second lane - all inside one `exec_config.json`. The
 MediaPipe-detector cascade additionally builds a rotated, 2.5x-scaled hand
 ROI (wrist -> middle-MCP aligned) before the landmark stage, matching
 MediaPipe's reference pre-processing.
@@ -64,7 +64,7 @@ palm keypoints per detection; `palm_roi` the 4 rotated-ROI corners
 - `cascade_model_type`     (string, default `yolox_mediapipe_cascade`) - key into `models_config.yaml`
 - `confidence_threshold`   (double, default `0.4`) - YOLOX detection confidence
 - `iou_threshold`          (double, default `0.45`) - YOLOX NMS IoU
-- `presence_threshold`     (double, default `0.5`) - MediaPipe landmark confidence gate (applied inside the TVM DSP stage)
+- `presence_threshold`     (double, default `0.5`) - MediaPipe landmark confidence gate (applied inside the TVM landmark stage)
 - `processing_queue_size`  (int, default `1`) - drop-oldest depth on the YOLOX `TaggedFrameSource` and the image subscription QoS history
 - `mediapipe_queue_depth`  (int, default `8`) - drop-oldest depth on the bbox-crop queue feeding the landmark lane
 - `smoothing_enabled`      (bool, default `true`) - EMA-smooth landmarks across frames
@@ -104,7 +104,7 @@ timing overlays, and a `foxglove_bridge` on port 8765.
 Cascade configs live in `config/models/models_config.yaml`, keyed by
 `cascade_model_type`. Each entry points at an `exec_config.json` whose
 `models` section names the stages the node's `make_model` factory
-dispatches on (`yolox` / `mediapipe_det` / `mediapipe_dsp`). Stage names
+dispatches on (`yolox` / `mediapipe_det` / `mediapipe_landmark`). Stage names
 are read from the JSON at startup - do not declare them in the YAML.
 
 ## Implementation notes
@@ -114,15 +114,10 @@ are read from the JSON at startup - do not declare them in the YAML.
   one `exec_config.json` rather than split across multiple handles, which
   sidesteps the process-global `GraphContext` race two handles in one
   process would hit.
-- **Cascade parallelism comes from cross-DSP-core artifacts.** The
-  exec_config schedules the detector and landmark stages as parallel OSAL
-  workers, but real hardware concurrency requires each model's `.so` to
-  target a **different** physical DSP core (affinity is baked in at TVM
-  compile time). The shipped configs pair the detector on DSP1
-  (`model_dsp1.so`) with the landmark model on DSP0 (`model_dsp0.so`);
-  edit the cascade's `models.<name>.file` paths to swap variants. Two
-  `.so`s targeting the same DSP core surface as a `__tvm_dev_mblob`
-  collision crash.
+- **Cascade stages run as parallel OSAL workers.** The exec_config
+  schedules the detector and landmark stages concurrently; each stage
+  loads its own `.so` (`models/<stage>/model.so`). Edit the cascade's
+  `models.<name>.file` paths to swap model variants.
 - **Tag-in-source pairing.** Both lanes use `TaggedFrameSource`, so the
   bbox/header (and, for the MediaPipe cascade, the inverse affine of the
   rotated crop) carried alongside each input is recovered on the same

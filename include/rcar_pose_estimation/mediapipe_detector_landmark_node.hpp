@@ -59,8 +59,7 @@ struct LandmarkTag
 // MediaPipe palm detector -> MediaPipe hand-landmark cascade in a single
 // ROS 2 node. Same dual-lane / single-exec_config structure as
 // YoloxMediapipeCascade - see that header for the rationale on why both
-// stages must co-locate in one graph (V4H DSP single-process invariant,
-// process-global GraphContext).
+// stages must co-locate in one graph (process-global GraphContext).
 //
 // `compute_roi_corners` is intentionally NOT computed here yet - the
 // landmark stage feeds on the axis-aligned bbox crop (matching the

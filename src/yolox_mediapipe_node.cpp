@@ -114,7 +114,7 @@ void YoloxMediapipeCascade::start_graph()
       m->set_bgr_input(bgr_input);
       return m;
     }
-    if (name == "mediapipe_dsp") {
+    if (name == "mediapipe_landmark") {
       auto m = std::make_unique<rcar_mediapipe_hand::MediapipeDspModel>();
       m->set_bgr_input(bgr_input);
       m->set_presence_threshold(presence_t);
@@ -134,14 +134,14 @@ void YoloxMediapipeCascade::start_graph()
     return nullptr;
   };
 
-  // Results emerge from the YOLOX stage and the mediapipe DSP stage -
-  // the single TVM DSP model now owns the full landmark pipeline
+  // Results emerge from the YOLOX stage and the mediapipe landmark stage -
+  // the single TVM model now owns the full landmark pipeline
   // (backbone + decoder) and fans its outputs directly to out1.
   session.on_result =
     [this](const std::string & model_name, std::unique_ptr<rcar_model::ModelResult> r) {
       if (model_name == "yolox") {
         on_yolox_result(std::move(r));
-      } else if (model_name == "mediapipe_dsp") {
+      } else if (model_name == "mediapipe_landmark") {
         on_mediapipe_result(std::move(r));
       }
     };

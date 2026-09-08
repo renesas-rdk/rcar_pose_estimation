@@ -210,7 +210,7 @@ void MediapipeDetectorLandmarkCascade::start_graph()
       m->set_bgr_input(false);
       return m;
     }
-    if (name == "mediapipe_dsp") {
+    if (name == "mediapipe_landmark") {
       auto m = std::make_unique<rcar_mediapipe_hand::MediapipeDspModel>();
       m->set_bgr_input(bgr_input);
       m->set_presence_threshold(presence_t);
@@ -232,7 +232,7 @@ void MediapipeDetectorLandmarkCascade::start_graph()
     [this](const std::string & model_name, std::unique_ptr<rcar_model::ModelResult> r) {
       if (model_name == "mediapipe_det") {
         on_detector_result(std::move(r));
-      } else if (model_name == "mediapipe_dsp") {
+      } else if (model_name == "mediapipe_landmark") {
         on_landmark_result(std::move(r));
       }
     };
@@ -401,7 +401,7 @@ void MediapipeDetectorLandmarkCascade::on_landmark_result(
     return;
   }
 
-  // The landmark stage (single-TVM mediapipe_dsp; backbone + decoder in
+  // The landmark stage (single-TVM mediapipe_landmark; backbone + decoder in
   // one model) emits keypoints in crop-space - the 224x224 oriented hand
   // crop built in on_detector_result. Apply the inverse affine to lift
   // them into source-image coords.

@@ -26,10 +26,9 @@ Pipeline (single-process cascade):
     inference_timing_overlay × 2
     foxglove_bridge
 
-The cascade lives in a single ROS process because (a) the V4H DSP is
-single-process exclusive and (b) rcar_model now supports multiple
-GraphHandles in the same process via per-graph make_model + thread_local
-active context.
+The cascade lives in a single ROS process because rcar_model now supports
+multiple GraphHandles in the same process via per-graph make_model +
+thread_local active context.
 """
 
 import os

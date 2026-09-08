@@ -1,0 +1,4 @@
+# CDH (CNN-IP + DSP) build artifacts must never be committed or released.
+*.cdh.bak
+*.cdh.so
+model_dsp*.so

@@ -28,7 +28,7 @@ Pipeline (single-process cascade):
     foxglove_bridge
 
 Same single-process invariant as the yolox cascade — see
-src/yolox_mediapipe_node.cpp for the V4H DSP exclusivity rationale.
+src/yolox_mediapipe_node.cpp for the rationale.
 """
 
 import os
