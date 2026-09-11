@@ -31,12 +31,16 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
+    # Limit TVM to one thread. On R-Car V4H, inference runs on the accelerator,
+    # and each additional TVM worker thread busy-waits on a CPU core.
+    set_tvm_threads = SetEnvironmentVariable('TVM_NUM_THREADS', '1')
+
     fkp_dir = get_package_share_directory('foxglove_keypoint_publisher')
     bbox_pose_config     = os.path.join(fkp_dir, 'config', 'poses', 'bounding_box.yaml')
     landmark_pose_config = os.path.join(fkp_dir, 'config', 'poses', 'hand_landmarks.yaml')
@@ -143,6 +147,7 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        set_tvm_threads,
         video_device_arg,
         camera, detection,
         bbox_visualizer, landmark_visualizer,
