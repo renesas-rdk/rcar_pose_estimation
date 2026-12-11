@@ -402,23 +402,28 @@ void YoloxMediapipeCascade::on_yolox_result(std::unique_ptr<rcar_model::ModelRes
     return;
   }
 
-  for (const auto & d : valid) {
-    cv::Rect bbox = d.bbox & frame_rect;  // clamp to image bounds
-    if (bbox.width < 8 || bbox.height < 8) continue;
+  // Only the largest hand goes to the landmark lane. The landmarks are smoothed and published
+  // as a single stream, so feeding every detection blended the hands into each other.
+  const auto largest = std::max_element(
+    valid.begin(), valid.end(),
+    [](const rcar_yolox::YOLOXDetection & a, const rcar_yolox::YOLOXDetection & b) {
+      return a.bbox.area() < b.bbox.area();
+    });
+  if (largest == valid.end()) return;
 
-    cv::Mat crop = frame_snap(bbox).clone();  // own across queue boundary
+  const cv::Rect bbox = largest->bbox & frame_rect;  // clamp to image bounds
+  if (bbox.width < 8 || bbox.height < 8) return;
 
-    rcar_model::ModelInput in;
-    in.image = std::move(crop);
-    in.roi = cv::Rect(0, 0, in.image.cols, in.image.rows);
+  rcar_model::ModelInput in;
+  in.image = frame_snap(bbox).clone();  // own across queue boundary
+  in.roi = cv::Rect(0, 0, in.image.cols, in.image.rows);
 
-    // Tag travels with the crop through the lane queue, so a drop-oldest
-    // discard cannot leave bbox/header behind to mispair with a later crop.
-    MediapipeTag mp_tag;
-    mp_tag.source_bbox = bbox;
-    mp_tag.header = header;
-    mediapipe_frame_source_->push(std::move(in), std::move(mp_tag));
-  }
+  // Tag travels with the crop through the lane queue, so a drop-oldest
+  // discard cannot leave bbox/header behind to mispair with a later crop.
+  MediapipeTag mp_tag;
+  mp_tag.source_bbox = bbox;
+  mp_tag.header = header;
+  mediapipe_frame_source_->push(std::move(in), std::move(mp_tag));
 }
 
 void YoloxMediapipeCascade::on_mediapipe_result(std::unique_ptr<rcar_model::ModelResult> r)
@@ -498,6 +503,18 @@ void YoloxMediapipeCascade::on_mediapipe_result(std::unique_ptr<rcar_model::Mode
         bbox_msg, cv::boundingRect(points) & cv::Rect(cv::Point(0, 0), mp_tag.frame_size),
         yolox_class_, 0, cur.front().confidence);
       bbox_pub_->publish(bbox_msg);
+    }
+  }
+
+  // The largest hand can change from one frame to the next. When the wrist lands further away
+  // than the size of its own box, it is another hand: start over instead of blending the two.
+  if (!mp_tag.rotated && prev_landmarks_.size() == cur.size() && !cur.empty()) {
+    const float dx = cur.front().x - prev_landmarks_.front().x;
+    const float dy = cur.front().y - prev_landmarks_.front().y;
+    const float limit = static_cast<float>(
+      std::max(mp_tag.source_bbox.width, mp_tag.source_bbox.height));
+    if (dx * dx + dy * dy > limit * limit) {
+      prev_landmarks_.clear();
     }
   }
 
