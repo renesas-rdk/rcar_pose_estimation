@@ -69,6 +69,8 @@ palm keypoints per detection; `palm_roi` the 4 rotated-ROI corners
 - `mediapipe_queue_depth`  (int, default `8`) - drop-oldest depth on the bbox-crop queue feeding the landmark lane
 - `smoothing_enabled`      (bool, default `true`) - EMA-smooth landmarks across frames
 - `smoothing_factor`       (double, default `0.7`) - EMA weight (0-1, higher = more smoothing)
+- `roi_tracking_enabled`   (bool, default `false`) - follow the hand from its own landmarks: crop a tight square around the previous result's landmarks, rotated so the fingers point up, and run YOLOX only when the hand is lost. Helps with tilted or close hands. Follows a single hand (the largest detection)
+- `bbox_expansion_scale`   (double, default `1.0`) - with `roi_tracking_enabled`, side of the square landmark crop relative to the larger YOLOX box side while (re)acquiring the hand
 
 ### `mediapipe_detector_landmark_pose_estimation`
 
